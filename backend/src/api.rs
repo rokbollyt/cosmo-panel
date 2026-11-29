@@ -132,15 +132,16 @@ async fn handle_get_sub(State(ctx): State<Arc<AppContext>>) -> Response {
         "inline; filename=\"subscription.txt\"".parse().unwrap(),
     );
 
-    // Standard Clash/V2Ray/Sing-Box subscription userinfo header (1TB dummy quota)
-    headers.insert(
-        "subscription-userinfo",
-        "upload=1073741824; download=5368709120; total=1099511627776; expire=1893456000".parse().unwrap(),
-    );
-
     if !guard.subscription_headers.profile_title.is_empty() {
         if let Ok(title_header) = guard.subscription_headers.profile_title.parse() {
             headers.insert("profile-title", title_header);
+        }
+    }
+
+    if !guard.subscription_headers.anonce.trim().is_empty() {
+        let anonce_val = guard.subscription_headers.anonce.trim();
+        if let Ok(hdr) = anonce_val.parse() {
+            headers.insert("announce", hdr);
         }
     }
 
@@ -251,7 +252,8 @@ async fn handle_create_key(
 
 #[derive(Deserialize)]
 struct PatchKeyReq {
-    enabled: bool,
+    enabled: Option<bool>,
+    name: Option<String>,
 }
 
 async fn handle_patch_key(
@@ -259,12 +261,20 @@ async fn handle_patch_key(
     Path(id): Path<String>,
     Json(req): Json<PatchKeyReq>,
 ) -> StatusCode {
-    info!("[API] Patching key id={} enabled={}", id, req.enabled);
+    info!("[API] Patching key id={} enabled={:?} name={:?}", id, req.enabled, req.name);
 
     {
         let mut guard = ctx.db.state.write().await;
         if let Some(key) = guard.keys.iter_mut().find(|k| k.id == id) {
-            key.enabled = req.enabled;
+            if let Some(enabled) = req.enabled {
+                key.enabled = enabled;
+            }
+            if let Some(ref name) = req.name {
+                let trimmed = name.trim();
+                if !trimmed.is_empty() {
+                    key.name = trimmed.to_string();
+                }
+            }
         } else {
             return StatusCode::NOT_FOUND;
         }

@@ -162,19 +162,206 @@ pub fn generate_singbox_config(
 
     json!({
         "log": {
-            "level": "info",
+            "level": "trace",
             "timestamp": true
+        },
+        "dns": {
+            "servers": [
+                {
+                    "type": "udp",
+                    "tag": "dns-remote",
+                    "server": "1.1.1.1",
+                    "detour": "direct"
+                },
+                {
+                    "type": "tcp",
+                    "tag": "dns-warp",
+                    "server": "1.1.1.1",
+                    "detour": "warp-out"
+                },
+                {
+                    "type": "local",
+                    "tag": "local"
+                }
+            ],
+            "rules": [
+                {
+                    "domain_suffix": [
+                        "gemini.google.com",
+                        "bard.google.com",
+                        "aistudio.google.com",
+                        "alkalimakersuite-pa.clients6.google.com",
+                        "waa-pa.clients6.google.com",
+                        "generativelanguage.googleapis.com",
+                        "aida.googleapis.com",
+                        "geminiweb-pa.clients6.google.com",
+                        "geminiweb-pa.clients.google.com",
+                        "proactivebackend-pa.googleapis.com",
+                        "robinfrontend-pa.googleapis.com",
+                        "assistant.googleapis.com",
+                        "deepmind.google",
+                        "deepmind.com",
+                        "generativeai.google",
+                        "content-push.googleapis.com",
+                        "makersuite.google.com",
+                        "notebooklm.google.com",
+                        "notebooklm.google",
+                        "labs.google",
+                        "labs.google.com",
+                        "ai.google.dev",
+                        "jules.google.com",
+                        "chatgpt.com",
+                        "openai.com",
+                        "oaistatic.com",
+                        "oaiusercontent.com",
+                        "claude.ai",
+                        "anthropic.com",
+                        "claudeusercontent.com",
+                        "perplexity.ai",
+                        "music.youtube.com",
+                        "googlevideo.com",
+                        "youtube.com",
+                        "ytimg.com",
+                        "youtu.be",
+                        "yt.be",
+                        "ggpht.com",
+                        "youtubei.googleapis.com",
+                        "jnn-pa.googleapis.com",
+                        "googleusercontent.com",
+                        "gvt1.com",
+                        "video.google.com",
+                        "google.com",
+                        "gstatic.com",
+                        "googleapis.com",
+                        "widevine.com"
+                    ],
+                    "server": "dns-warp"
+                }
+            ],
+            "strategy": "ipv4_only"
         },
         "inbounds": inbounds,
         "outbounds": [
             {
                 "type": "direct",
-                "tag": "direct"
+                "tag": "direct",
+                "domain_resolver": {
+                    "server": "dns-remote",
+                    "strategy": "ipv4_only"
+                }
+            },
+            {
+                "type": "socks",
+                "tag": "warp-out",
+                "server": "127.0.0.1",
+                "server_port": 40000
             },
             {
                 "type": "block",
                 "tag": "block"
             }
-        ]
+        ],
+        "route": {
+            "rules": [
+                {
+                    "action": "sniff"
+                },
+                {
+                    "protocol": "dns",
+                    "action": "hijack-dns"
+                },
+                {
+                    "port": 53,
+                    "action": "hijack-dns"
+                },
+                {
+                    "domain_suffix": [
+                        "chrome.cloudflare-dns.com",
+                        "cloudflare-dns.com",
+                        "dns.google"
+                    ],
+                    "action": "reject",
+                    "method": "default"
+                },
+                {
+                    "ip_cidr": [
+                        "192.255.159.240/32",
+                        "192.255.159.241/32",
+                        "107.175.76.134/32",
+                        "192.3.233.253/32"
+                    ],
+                    "outbound": "direct"
+                },
+                {
+                    "domain_suffix": [
+                        "gemini.google.com",
+                        "bard.google.com",
+                        "aistudio.google.com",
+                        "alkalimakersuite-pa.clients6.google.com",
+                        "waa-pa.clients6.google.com",
+                        "generativelanguage.googleapis.com",
+                        "aida.googleapis.com",
+                        "geminiweb-pa.clients6.google.com",
+                        "geminiweb-pa.clients.google.com",
+                        "proactivebackend-pa.googleapis.com",
+                        "robinfrontend-pa.googleapis.com",
+                        "assistant.googleapis.com",
+                        "deepmind.google",
+                        "deepmind.com",
+                        "generativeai.google",
+                        "content-push.googleapis.com",
+                        "makersuite.google.com",
+                        "notebooklm.google.com",
+                        "notebooklm.google",
+                        "labs.google",
+                        "labs.google.com",
+                        "ai.google.dev",
+                        "jules.google.com"
+                    ],
+                    "override_address": "192.255.159.241",
+                    "override_port": 443,
+                    "outbound": "direct"
+                },
+                {
+                    "network": "udp",
+                    "port": 443,
+                    "action": "reject",
+                    "method": "default"
+                },
+                {
+                    "domain_keyword": [
+                        "googlevideo"
+                    ],
+                    "domain_suffix": [
+                        "chatgpt.com",
+                        "openai.com",
+                        "oaistatic.com",
+                        "oaiusercontent.com",
+                        "claude.ai",
+                        "anthropic.com",
+                        "claudeusercontent.com",
+                        "perplexity.ai",
+                        "music.youtube.com",
+                        "googlevideo.com",
+                        "youtube.com",
+                        "ytimg.com",
+                        "youtu.be",
+                        "yt.be",
+                        "ggpht.com",
+                        "youtubei.googleapis.com",
+                        "jnn-pa.googleapis.com",
+                        "googleusercontent.com",
+                        "gvt1.com",
+                        "video.google.com",
+                        "google.com",
+                        "gstatic.com",
+                        "googleapis.com",
+                        "widevine.com"
+                    ],
+                    "outbound": "warp-out"
+                }
+            ],
+            "final": "direct"
+        }
     })
 }

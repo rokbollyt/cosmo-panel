@@ -65,12 +65,22 @@ impl ProxyManager {
                     if !hopping.is_empty() && hopping.contains(':') {
                         info!("[ProxyManager] Configuring iptables port hopping: {} -> {}", hopping, c.port);
                         let port_str = c.port.to_string();
-                        let check = Command::new("iptables")
+                        // UDP redirection for traffic
+                        let check_udp = Command::new("iptables")
                             .args(["-t", "nat", "-C", "PREROUTING", "-p", "udp", "--dport", &hopping, "-j", "REDIRECT", "--to-ports", &port_str])
                             .output();
-                        if check.as_ref().map(|o| !o.status.success()).unwrap_or(true) {
+                        if check_udp.as_ref().map(|o| !o.status.success()).unwrap_or(true) {
                             let _ = Command::new("iptables")
                                 .args(["-t", "nat", "-A", "PREROUTING", "-p", "udp", "--dport", &hopping, "-j", "REDIRECT", "--to-ports", &port_str])
+                                .output();
+                        }
+                        // TCP redirection for client latency pings (happ-tcping / v2rayN ping)
+                        let check_tcp = Command::new("iptables")
+                            .args(["-t", "nat", "-C", "PREROUTING", "-p", "tcp", "--dport", &hopping, "-j", "REDIRECT", "--to-ports", &port_str])
+                            .output();
+                        if check_tcp.as_ref().map(|o| !o.status.success()).unwrap_or(true) {
+                            let _ = Command::new("iptables")
+                                .args(["-t", "nat", "-A", "PREROUTING", "-p", "tcp", "--dport", &hopping, "-j", "REDIRECT", "--to-ports", &port_str])
                                 .output();
                         }
                     }

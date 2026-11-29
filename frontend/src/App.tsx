@@ -145,6 +145,32 @@ export function App() {
     [showToast]
   );
 
+  const handleRenameKey = useCallback(
+    async (id: string, name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const prevKey = keys.find((k) => k.id === id);
+      setKeys((prev) =>
+        prev.map((k) => (k.id === id ? { ...k, name: trimmed } : k))
+      );
+      setSelectedKey((prev) => (prev && prev.id === id ? { ...prev, name: trimmed } : prev));
+      try {
+        await api.renameKey(id, trimmed);
+        showToast(`Переименовано в «${trimmed}»`);
+      } catch (err) {
+        console.error('Failed to rename key:', err);
+        if (prevKey) {
+          setKeys((prev) =>
+            prev.map((k) => (k.id === id ? { ...k, name: prevKey.name } : k))
+          );
+          setSelectedKey((prev) => (prev && prev.id === id ? { ...prev, name: prevKey.name } : prev));
+        }
+        showToast('Ошибка переименования на сервере');
+      }
+    },
+    [keys, showToast]
+  );
+
   const handleCreateKey = useCallback(
     async (newKey: VpnKey) => {
       setKeys((prev) => [newKey, ...prev]);
@@ -420,6 +446,7 @@ export function App() {
         hostDomain={hostSettings.domain}
         onClose={() => setSelectedKey(null)}
         onDelete={handleDeleteKey}
+        onRename={handleRenameKey}
         onNotify={showToast}
       />
     </div>

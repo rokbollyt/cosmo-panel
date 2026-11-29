@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Copy, QrCode, Trash2, X } from 'lucide-react';
+import { Check, Copy, Pencil, QrCode, Trash2, X } from 'lucide-react';
 import {
   buildKeyUri,
   PROTOCOL_META,
@@ -21,6 +21,7 @@ interface KeyDetailSheetProps {
   hostDomain: string;
   onClose: () => void;
   onDelete: (id: string) => void;
+  onRename: (id: string, name: string) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -29,17 +30,22 @@ export const KeyDetailSheet: React.FC<KeyDetailSheetProps> = ({
   hostDomain,
   onClose,
   onDelete,
+  onRename,
   onNotify,
 }) => {
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState('');
 
   useEffect(() => {
     setCopied(false);
     setShowQr(false);
     setConfirmDelete(false);
-  }, [vpnKey?.id]);
+    setEditingName(false);
+    setDraftName(vpnKey?.name ?? '');
+  }, [vpnKey?.id, vpnKey?.name]);
 
   const uri = vpnKey ? buildKeyUri(vpnKey, hostDomain) : '';
 
@@ -123,10 +129,57 @@ export const KeyDetailSheet: React.FC<KeyDetailSheetProps> = ({
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <ProtocolIconBadge protocol={vpnKey.protocol} active={vpnKey.enabled} />
-                <div className="min-w-0">
-                  <div className="truncate text-[17px] font-semibold text-white">
-                    {vpnKey.name}
-                  </div>
+                <div className="min-w-0 flex-1">
+                  {editingName ? (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={draftName}
+                        onChange={(e) => setDraftName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && draftName.trim()) {
+                            onRename(vpnKey.id, draftName.trim());
+                            setEditingName(false);
+                          } else if (e.key === 'Escape') {
+                            setDraftName(vpnKey.name);
+                            setEditingName(false);
+                          }
+                        }}
+                        autoFocus
+                        className="w-full min-w-0 rounded-lg border border-white/25 bg-white/10 px-2.5 py-1 text-[15px] font-semibold text-white outline-none focus:border-white/50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (draftName.trim()) {
+                            onRename(vpnKey.id, draftName.trim());
+                          }
+                          setEditingName(false);
+                        }}
+                        className="rounded-lg bg-white/15 p-1.5 text-white hover:bg-white/25"
+                        aria-label="Сохранить название"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <div className="truncate text-[17px] font-semibold text-white">
+                        {vpnKey.name}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDraftName(vpnKey.name);
+                          setEditingName(true);
+                        }}
+                        className="shrink-0 rounded-lg p-1 text-white/45 hover:bg-white/10 hover:text-white"
+                        aria-label="Переименовать"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
                   <div className="font-mono-tech text-[11.5px] text-white/50">
                     {PROTOCOL_META[vpnKey.protocol].label} ·{' '}
                     {vpnKey.enabled ? 'Включён в /sub' : 'Отключён'}

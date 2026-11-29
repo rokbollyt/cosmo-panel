@@ -49,24 +49,14 @@ function buildSmoothPath(points: { x: number; y: number }[]): string {
   return d;
 }
 
-export const OverviewTab: React.FC<OverviewTabProps> = ({
-  keys,
-  domain,
-  stats,
-  trafficSeries,
-}) => {
-  // Живой тикающий аптайм хоста
-  const [uptimeSeconds, setUptimeSeconds] = useState(
-    stats?.uptimeSeconds ?? 0
-  );
-  const [period, setPeriod] = useState<PeriodKey>('24h');
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+const UptimeTicker: React.FC<{ initialSeconds?: number }> = ({ initialSeconds = 0 }) => {
+  const [uptimeSeconds, setUptimeSeconds] = useState(initialSeconds);
 
   useEffect(() => {
-    if (stats?.uptimeSeconds) {
-      setUptimeSeconds(stats.uptimeSeconds);
+    if (initialSeconds) {
+      setUptimeSeconds(initialSeconds);
     }
-  }, [stats?.uptimeSeconds]);
+  }, [initialSeconds]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -75,7 +65,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     return () => window.clearInterval(timer);
   }, []);
 
-  const formattedUptime = useMemo(() => {
+  const formatted = useMemo(() => {
     const d = Math.floor(uptimeSeconds / 86400);
     const h = Math.floor((uptimeSeconds % 86400) / 3600);
     const m = Math.floor((uptimeSeconds % 3600) / 60);
@@ -87,6 +77,27 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       s: String(s).padStart(2, '0'),
     };
   }, [uptimeSeconds]);
+
+  return (
+    <div className="mt-1 flex items-baseline gap-1.5 font-mono-tech text-[28px] font-semibold tracking-tight text-white">
+      <span>{formatted.d}д</span>
+      <span className="text-white/35">:</span>
+      <span>{formatted.h}ч</span>
+      <span className="text-white/35">:</span>
+      <span>{formatted.m}м</span>
+      <span className="text-[16px] font-normal text-white/50">{formatted.s}с</span>
+    </div>
+  );
+};
+
+export const OverviewTab: React.FC<OverviewTabProps> = ({
+  keys,
+  domain,
+  stats,
+  trafficSeries,
+}) => {
+  const [period, setPeriod] = useState<PeriodKey>('24h');
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   const series: TrafficPoint[] = useMemo(() => {
     if (trafficSeries && trafficSeries.length > 0) {
@@ -165,16 +176,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <div className="text-[11px] font-medium tracking-wider text-white/45 uppercase">
                 Аптайм сервера
               </div>
-              <div className="mt-1 flex items-baseline gap-1.5 font-mono-tech text-[28px] font-semibold tracking-tight text-white">
-                <span>{formattedUptime.d}д</span>
-                <span className="text-white/35">:</span>
-                <span>{formattedUptime.h}ч</span>
-                <span className="text-white/35">:</span>
-                <span>{formattedUptime.m}м</span>
-                <span className="text-[16px] font-normal text-white/50">
-                  {formattedUptime.s}с
-                </span>
-              </div>
+              <UptimeTicker initialSeconds={stats?.uptimeSeconds} />
             </div>
 
             <div className="text-right">

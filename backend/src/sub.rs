@@ -152,7 +152,9 @@ pub fn generate_subscription_body(
     }
 
     if !headers.anonce.trim().is_empty() {
-        lines.push(format!("#anonce: {}", headers.anonce.trim()));
+        let val = headers.anonce.trim();
+        lines.push(format!("#anonce: {}", val));
+        lines.push(format!("#announce: {}", val));
     }
     if !headers.support_url.trim().is_empty() {
         lines.push(format!("#support-url: {}", headers.support_url.trim()));

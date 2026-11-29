@@ -18,6 +18,7 @@ const FRAGMENT_SHADER = `
   uniform float u_time;
   uniform vec2 u_pointer;
   uniform float u_ripple;
+  uniform float u_mobile;
 
   // Хэш-функции без видимых паттернов
   float hash12(vec2 p) {
@@ -88,13 +89,18 @@ const FRAGMENT_SHADER = `
     float t = u_time;
     float snow = 0.0;
 
-    // 6 слоёв глубины: от далёкой снежной пыли до крупных мягких хлопьев на переднем плане
-    snow += snowLayer(uv, 18.0, 0.34, t, 1.1, 0.04) * 0.20;
-    snow += snowLayer(uv, 13.0, 0.48, t, 2.7, 0.05) * 0.30;
-    snow += snowLayer(uv, 9.2,  0.64, t, 4.3, 0.065) * 0.46;
-    snow += snowLayer(uv, 6.4,  0.86, t, 6.9, 0.085) * 0.62;
-    snow += snowLayer(uv, 4.2,  1.12, t, 9.5, 0.125) * 0.78;
-    snow += snowLayer(uv, 2.7,  1.42, t, 13.1, 0.20) * 0.58;
+    // Адаптивная глубина снега: на смартфонах 2 легких слоя (66% экономия GPU), на десктопе все 6
+    if (u_mobile > 0.5) {
+      snow += snowLayer(uv, 10.0, 0.45, t, 1.1, 0.05) * 0.40;
+      snow += snowLayer(uv, 5.0,  0.85, t, 4.3, 0.09) * 0.60;
+    } else {
+      snow += snowLayer(uv, 18.0, 0.34, t, 1.1, 0.04) * 0.20;
+      snow += snowLayer(uv, 13.0, 0.48, t, 2.7, 0.05) * 0.30;
+      snow += snowLayer(uv, 9.2,  0.64, t, 4.3, 0.065) * 0.46;
+      snow += snowLayer(uv, 6.4,  0.86, t, 6.9, 0.085) * 0.62;
+      snow += snowLayer(uv, 4.2,  1.12, t, 9.5, 0.125) * 0.78;
+      snow += snowLayer(uv, 2.7,  1.42, t, 13.1, 0.20) * 0.58;
+    }
 
     // Едва заметное верхнее холодное сияние в абсолютной черноте (строго монохром)
     float topAura = smoothstep(1.3, -0.4, uv.y) * 0.024;
@@ -214,13 +220,22 @@ export const SnowLiquidShader: React.FC = () => {
     const timeLoc = gl.getUniformLocation(program, 'u_time');
     const ptrLoc = gl.getUniformLocation(program, 'u_pointer');
     const rippleLoc = gl.getUniformLocation(program, 'u_ripple');
+    const mobileLoc = gl.getUniformLocation(program, 'u_mobile');
 
     let width = 0;
     let height = 0;
     const pointer = { x: 0, y: 0, targetRipple: 0, ripple: 0 };
 
+    const checkMobile = () =>
+      window.innerWidth < 768 ||
+      (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches);
+
+    let isMobile = checkMobile();
+
     const handleResize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      isMobile = checkMobile();
+      // На смартфонах DPR строго 1.0 (экономия 70% fillrate)
+      const dpr = isMobile ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.75);
       width = Math.floor(window.innerWidth * dpr);
       height = Math.floor(window.innerHeight * dpr);
       canvas.width = width;
@@ -233,14 +248,14 @@ export const SnowLiquidShader: React.FC = () => {
     pointer.y = height * 0.5;
 
     const onPointerMove = (e: PointerEvent) => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const dpr = isMobile ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.75);
       pointer.x = e.clientX * dpr;
       pointer.y = (window.innerHeight - e.clientY) * dpr;
       pointer.targetRipple = 1.0;
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const dpr = isMobile ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.75);
       pointer.x = e.clientX * dpr;
       pointer.y = (window.innerHeight - e.clientY) * dpr;
       pointer.targetRipple = 1.35;
@@ -251,9 +266,17 @@ export const SnowLiquidShader: React.FC = () => {
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
 
     let animId = 0;
+    let lastRenderTime = 0;
     const start = performance.now();
 
     const render = (now: number) => {
+      // На мобильных ограничиваем рендер фонового снега до ~30 FPS для плавности интерфейса
+      if (isMobile && now - lastRenderTime < 32) {
+        animId = requestAnimationFrame(render);
+        return;
+      }
+      lastRenderTime = now;
+
       const elapsed = (now - start) * 0.001;
       pointer.targetRipple *= 0.965;
       pointer.ripple += (pointer.targetRipple - pointer.ripple) * 0.12;
@@ -262,6 +285,7 @@ export const SnowLiquidShader: React.FC = () => {
       gl.uniform1f(timeLoc, elapsed);
       gl.uniform2f(ptrLoc, pointer.x, pointer.y);
       gl.uniform1f(rippleLoc, pointer.ripple);
+      gl.uniform1f(mobileLoc, isMobile ? 1.0 : 0.0);
 
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       animId = requestAnimationFrame(render);

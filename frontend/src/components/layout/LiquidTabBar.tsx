@@ -26,14 +26,18 @@ export const LiquidTabBar: React.FC<LiquidTabBarProps> = ({
   activeTab,
   onChange,
 }) => {
+  const isMobile =
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 768 || window.matchMedia('(pointer: coarse)').matches);
+
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(14px,env(safe-area-inset-bottom))]">
       <nav
         aria-label="Навигация панели"
         className="liquid-glass-strong pointer-events-auto relative flex w-full max-w-[402px] items-center justify-between overflow-hidden rounded-[28px] p-1.5"
       >
-        {/* Живой оптический WebGL-шейдер жидкого стекла внутри дока */}
-        <LiquidShaderOverlay intensity={0.95} />
+        {/* Живой оптический WebGL-шейдер только на десктопе, на смартфонах не перегружает GPU */}
+        {!isMobile && <LiquidShaderOverlay intensity={0.95} />}
         <div className="liquid-lens-sheen" aria-hidden="true" />
 
         {TABS.map(({ id, label, Icon }) => {

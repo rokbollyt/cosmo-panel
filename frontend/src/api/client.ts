@@ -187,6 +187,15 @@ export const api = {
     if (!res.ok) throw new Error(`Toggle key failed: ${res.statusText}`);
   },
 
+  async renameKey(id: string, name: string): Promise<void> {
+    const res = await fetch(`${API_BASE}/api/v1/keys/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: getHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) throw new Error(`Rename key failed: ${res.statusText}`);
+  },
+
   async deleteKey(id: string): Promise<void> {
     const res = await fetch(`${API_BASE}/api/v1/keys/${encodeURIComponent(id)}`, {
       method: 'DELETE',
