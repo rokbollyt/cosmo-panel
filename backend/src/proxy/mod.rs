@@ -59,30 +59,30 @@ impl ProxyManager {
     fn apply_port_hopping_rules(&self, keys: &[VpnKey]) {
         #[cfg(not(target_os = "windows"))]
         {
+            // Maintain a dedicated COSMO_HOP nat chain so removed/updated keys never leave stale REDIRECTs
+            // and TCP services (e.g. 40001/20241) in high ports are never hijacked.
+            let _ = Command::new("iptables").args(["-t", "nat", "-N", "COSMO_HOP"]).output();
+            let _ = Command::new("iptables").args(["-t", "nat", "-F", "COSMO_HOP"]).output();
+            let has_jump = Command::new("iptables")
+                .args(["-t", "nat", "-C", "PREROUTING", "-j", "COSMO_HOP"])
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false);
+            if !has_jump {
+                let _ = Command::new("iptables")
+                    .args(["-t", "nat", "-I", "PREROUTING", "1", "-j", "COSMO_HOP"])
+                    .output();
+            }
+
             for key in keys.iter().filter(|k| k.enabled && k.protocol == ProtocolType::Hysteria2) {
                 if let Ok(c) = serde_json::from_value::<Hysteria2Config>(key.config.clone()) {
-                    let hopping = c.port_hopping.trim().replace('-', ":");
+                    let hopping = c.port_hopping.trim().replace(' ', "").replace('-', ":");
                     if !hopping.is_empty() && hopping.contains(':') {
-                        info!("[ProxyManager] Configuring iptables port hopping: {} -> {}", hopping, c.port);
+                        info!("[ProxyManager] Configuring UDP port hopping: {} -> {}", hopping, c.port);
                         let port_str = c.port.to_string();
-                        // UDP redirection for traffic
-                        let check_udp = Command::new("iptables")
-                            .args(["-t", "nat", "-C", "PREROUTING", "-p", "udp", "--dport", &hopping, "-j", "REDIRECT", "--to-ports", &port_str])
+                        let _ = Command::new("iptables")
+                            .args(["-t", "nat", "-A", "COSMO_HOP", "-p", "udp", "--dport", &hopping, "-j", "REDIRECT", "--to-ports", &port_str])
                             .output();
-                        if check_udp.as_ref().map(|o| !o.status.success()).unwrap_or(true) {
-                            let _ = Command::new("iptables")
-                                .args(["-t", "nat", "-A", "PREROUTING", "-p", "udp", "--dport", &hopping, "-j", "REDIRECT", "--to-ports", &port_str])
-                                .output();
-                        }
-                        // TCP redirection for client latency pings (happ-tcping / v2rayN ping)
-                        let check_tcp = Command::new("iptables")
-                            .args(["-t", "nat", "-C", "PREROUTING", "-p", "tcp", "--dport", &hopping, "-j", "REDIRECT", "--to-ports", &port_str])
-                            .output();
-                        if check_tcp.as_ref().map(|o| !o.status.success()).unwrap_or(true) {
-                            let _ = Command::new("iptables")
-                                .args(["-t", "nat", "-A", "PREROUTING", "-p", "tcp", "--dport", &hopping, "-j", "REDIRECT", "--to-ports", &port_str])
-                                .output();
-                        }
                     }
                 }
             }

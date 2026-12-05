@@ -60,11 +60,11 @@ function makeInitialVless(domain: string): VlessConfig {
 
 function makeInitialHysteria(domain: string): Hysteria2Config {
   return {
-    port: 443,
-    portHopping: '',
+    port: 8443,
+    portHopping: '25000-35000',
     password: generatePassword(18),
-    obfs: 'none',
-    obfsPassword: '',
+    obfs: 'salamander',
+    obfsPassword: generatePassword(16),
     sni: domain || 'web.rokboll.xyz',
     masqueradeUrl: 'https://bing.com',
     useAutoCert: true,

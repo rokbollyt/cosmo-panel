@@ -120,9 +120,15 @@ pub fn build_key_uri(key: &VpnKey, host_domain: &str, sni_domain: &str) -> Strin
                 if c.insecure && !c.use_auto_cert {
                     params.push(("insecure", "1".to_string()));
                 }
-                if !c.port_hopping.trim().is_empty() {
-                    params.push(("mport", c.port_hopping.trim().to_string()));
-                }
+                let hop = c.port_hopping.trim().replace(' ', "");
+                let port_part = if !hop.is_empty() {
+                    // Happ parses multi-port hopping from host:port,range + mportHopInt; keep mport for Clash/NekoBox.
+                    params.push(("mport", hop.clone()));
+                    params.push(("mportHopInt", "30".to_string()));
+                    format!("{},{}", c.port, hop)
+                } else {
+                    c.port.to_string()
+                };
 
                 let qs = params
                     .into_iter()
@@ -134,7 +140,7 @@ pub fn build_key_uri(key: &VpnKey, host_domain: &str, sni_domain: &str) -> Strin
                     "hysteria2://{}@{}:{}?{}#{}",
                     urlencoding::encode(&c.password),
                     host,
-                    c.port,
+                    port_part,
                     qs,
                     remark
                 )
