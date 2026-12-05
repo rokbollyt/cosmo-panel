@@ -1,5 +1,5 @@
 use crate::db::Db;
-use crate::sub::generate_subscription_body;
+use crate::sub::{detect_public_ipv4, generate_subscription_body, resolve_tunnel_host};
 use reqwest::Client;
 use serde_json::json;
 use std::sync::Arc;
@@ -230,18 +230,28 @@ impl TelegramBot {
     }
 
     async fn handle_sub(&self, chat_id: i64) {
-        let guard = self.db.state.read().await;
-        let domain = guard.host_settings.domain.trim();
+        let (headers_cfg, keys, domain) = {
+            let guard = self.db.state.read().await;
+            (
+                guard.subscription_headers.clone(),
+                guard.keys.clone(),
+                guard.host_settings.domain.trim().to_string(),
+            )
+        };
         let sub_url = if domain.is_empty() {
             format!("{}/sub", self.panel_url.trim_end_matches('/'))
         } else {
             format!("https://{}/sub", domain)
         };
 
+        let public_ip = detect_public_ipv4();
+        let connect_host = resolve_tunnel_host(&domain, public_ip.as_deref()).await;
+
         let raw_body = generate_subscription_body(
-            &guard.subscription_headers,
-            &guard.keys,
-            domain,
+            &headers_cfg,
+            &keys,
+            &connect_host,
+            &domain,
         );
 
         let text = format!(

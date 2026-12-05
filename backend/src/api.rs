@@ -5,7 +5,7 @@ use crate::models::{
     HostSettings, OverviewData, SubscriptionHeaders, SystemStats, TrafficPoint, VpnKey,
 };
 use crate::proxy::ProxyManager;
-use crate::sub::generate_subscription_body;
+use crate::sub::{generate_subscription_body, resolve_tunnel_host};
 use axum::extract::{Path, State};
 use axum::http::{header, HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
@@ -23,6 +23,7 @@ pub struct AppContext {
     pub acme_mgr: Arc<AcmeManager>,
     pub sysinfo: Mutex<System>,
     pub bot_token: String,
+    pub public_ip: Option<String>,
 }
 
 async fn check_auth(headers: &HeaderMap, uri: &Uri, ctx: &AppContext) -> Result<(), StatusCode> {
@@ -109,13 +110,22 @@ async fn auth_middleware(
 // ============================================================================
 
 async fn handle_get_sub(State(ctx): State<Arc<AppContext>>) -> Response {
-    let guard = ctx.db.state.read().await;
-    let domain = guard.host_settings.domain.trim();
+    let (headers_cfg, keys, domain) = {
+        let guard = ctx.db.state.read().await;
+        (
+            guard.subscription_headers.clone(),
+            guard.keys.clone(),
+            guard.host_settings.domain.trim().to_string(),
+        )
+    };
+
+    let connect_host = resolve_tunnel_host(&domain, ctx.public_ip.as_deref()).await;
 
     let body = generate_subscription_body(
-        &guard.subscription_headers,
-        &guard.keys,
-        domain,
+        &headers_cfg,
+        &keys,
+        &connect_host,
+        &domain,
     );
 
     let mut headers = HeaderMap::new();
@@ -132,14 +142,14 @@ async fn handle_get_sub(State(ctx): State<Arc<AppContext>>) -> Response {
         "inline; filename=\"subscription.txt\"".parse().unwrap(),
     );
 
-    if !guard.subscription_headers.profile_title.is_empty() {
-        if let Ok(title_header) = guard.subscription_headers.profile_title.parse() {
+    if !headers_cfg.profile_title.is_empty() {
+        if let Ok(title_header) = headers_cfg.profile_title.parse() {
             headers.insert("profile-title", title_header);
         }
     }
 
-    if !guard.subscription_headers.anonce.trim().is_empty() {
-        let anonce_val = guard.subscription_headers.anonce.trim();
+    if !headers_cfg.anonce.trim().is_empty() {
+        let anonce_val = headers_cfg.anonce.trim();
         if let Ok(hdr) = anonce_val.parse() {
             headers.insert("announce", hdr);
         }

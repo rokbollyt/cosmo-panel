@@ -3,11 +3,61 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use std::fmt::Write;
 
-pub fn build_key_uri(key: &VpnKey, host_domain: &str) -> String {
+pub fn detect_public_ipv4() -> Option<String> {
+    if let Ok(ip) = std::env::var("COSMO_SERVER_IP") {
+        let trimmed = ip.trim().to_string();
+        if !trimmed.is_empty() {
+            return Some(trimmed);
+        }
+    }
+    let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    sock.connect("1.1.1.1:80").ok()?;
+    match sock.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(v4) if !v4.is_private() && !v4.is_loopback() => Some(v4.to_string()),
+        _ => None,
+    }
+}
+
+/// If `domain` is proxied behind Cloudflare/CDN (its DNS IPs don't include `server_ip`),
+/// return `server_ip` so direct L4/UDP tunnels (Hysteria2, VLESS, MTProxy, SOCKS5) bypass Cloudflare.
+pub async fn resolve_tunnel_host(domain: &str, server_ip: Option<&str>) -> String {
+    let trimmed = domain.trim();
+    if trimmed.is_empty() {
+        return server_ip.unwrap_or("127.0.0.1").to_string();
+    }
+    if trimmed.parse::<std::net::IpAddr>().is_ok() {
+        return trimmed.to_string();
+    }
+    let Some(srv_ip) = server_ip.filter(|s| !s.trim().is_empty()) else {
+        return trimmed.to_string();
+    };
+
+    let target = (trimmed.to_string(), 443u16);
+    if let Ok(Ok(addrs)) = tokio::time::timeout(
+        std::time::Duration::from_millis(1200),
+        tokio::net::lookup_host(target),
+    )
+    .await
+    {
+        let ips: Vec<String> = addrs.map(|a| a.ip().to_string()).collect();
+        if !ips.is_empty() && !ips.iter().any(|ip| ip == srv_ip) {
+            return srv_ip.to_string();
+        }
+    }
+
+    trimmed.to_string()
+}
+
+pub fn build_key_uri(key: &VpnKey, host_domain: &str, sni_domain: &str) -> String {
     let host = if host_domain.trim().is_empty() {
         "127.0.0.1"
     } else {
         host_domain.trim()
+    };
+    let sni_fallback = if sni_domain.trim().is_empty() {
+        host
+    } else {
+        sni_domain.trim()
     };
     let remark = urlencoding::encode(&key.name);
 
@@ -33,7 +83,7 @@ pub fn build_key_uri(key: &VpnKey, host_domain: &str) -> String {
                         params.push(("spx", c.spider_x.clone()));
                     }
                 } else if c.security == "tls" {
-                    let sni = if c.tls_domain.is_empty() { host } else { &c.tls_domain };
+                    let sni = if c.tls_domain.is_empty() { sni_fallback } else { &c.tls_domain };
                     params.push(("sni", sni.to_string()));
                     if !c.alpn.is_empty() {
                         params.push(("alpn", c.alpn.clone()));
@@ -58,8 +108,9 @@ pub fn build_key_uri(key: &VpnKey, host_domain: &str) -> String {
         ProtocolType::Hysteria2 => {
             if let Ok(c) = serde_json::from_value::<Hysteria2Config>(key.config.clone()) {
                 let mut params = Vec::new();
-                if !c.sni.is_empty() {
-                    params.push(("sni", c.sni.clone()));
+                let sni = if c.sni.is_empty() { sni_fallback } else { &c.sni };
+                if !sni.is_empty() {
+                    params.push(("sni", sni.to_string()));
                 }
                 if c.obfs == "salamander" && !c.obfs_password.is_empty() {
                     params.push(("obfs", "salamander".to_string()));
@@ -138,7 +189,8 @@ pub fn build_key_uri(key: &VpnKey, host_domain: &str) -> String {
 pub fn generate_subscription_body(
     headers: &SubscriptionHeaders,
     keys: &[VpnKey],
-    host_domain: &str,
+    connect_host: &str,
+    sni_domain: &str,
 ) -> String {
     let mut lines = Vec::new();
 
@@ -169,7 +221,7 @@ pub fn generate_subscription_body(
 
     // Enabled keys only
     for key in keys.iter().filter(|k| k.enabled) {
-        let uri = build_key_uri(key, host_domain);
+        let uri = build_key_uri(key, connect_host, sni_domain);
         if !uri.is_empty() {
             lines.push(uri);
         }

@@ -121,12 +121,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
+    let public_ip = sub::detect_public_ipv4();
+    info!("Detected public IPv4: {:?}", public_ip);
+
     let app_ctx = Arc::new(AppContext {
         db: db.clone(),
         proxy_mgr,
         acme_mgr,
         sysinfo: Mutex::new(System::new_all()),
         bot_token: telegram_token,
+        public_ip,
     });
 
     // CORS for Mini App iframe and cross-origin access
