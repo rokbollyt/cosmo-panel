@@ -170,7 +170,7 @@ pub fn generate_singbox_config(
                 {
                     "type": "udp",
                     "tag": "dns-remote",
-                    "server": "1.1.1.1",
+                    "server": "94.140.14.14",
                     "detour": "direct"
                 },
                 {
