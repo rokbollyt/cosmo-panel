@@ -176,7 +176,7 @@ pub fn generate_singbox_config(
                 {
                     "type": "tcp",
                     "tag": "dns-warp",
-                    "server": "1.1.1.1",
+                    "server": "94.140.14.14",
                     "detour": "warp-out"
                 },
                 {

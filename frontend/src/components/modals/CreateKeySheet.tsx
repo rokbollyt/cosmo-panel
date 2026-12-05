@@ -69,8 +69,8 @@ function makeInitialHysteria(domain: string): Hysteria2Config {
     masqueradeUrl: 'https://bing.com',
     useAutoCert: true,
     insecure: false,
-    upMbps: 150,
-    downMbps: 300,
+    upMbps: 0,
+    downMbps: 0,
   };
 }
 
@@ -768,25 +768,25 @@ export const CreateKeySheet: React.FC<CreateKeySheetProps> = ({
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
-                          <FieldLabel label="Лимит Up (Мбит/с)" />
+                          <FieldLabel label="Лимит Up (Мбит/с, 0=авто)" />
                           <input
                             type="number"
-                            min={1}
+                            min={0}
                             value={hy2.upMbps}
                             onChange={(e) =>
-                              setHy2({ ...hy2, upMbps: Number(e.target.value) || 100 })
+                              setHy2({ ...hy2, upMbps: Math.max(0, Number(e.target.value) || 0) })
                             }
                             className="liquid-input font-mono-tech w-full rounded-[13px] px-3 py-2 text-[13px] text-white"
                           />
                         </div>
                         <div>
-                          <FieldLabel label="Лимит Down (Мбит/с)" />
+                          <FieldLabel label="Лимит Down (Мбит/с, 0=авто)" />
                           <input
                             type="number"
-                            min={1}
+                            min={0}
                             value={hy2.downMbps}
                             onChange={(e) =>
-                              setHy2({ ...hy2, downMbps: Number(e.target.value) || 200 })
+                              setHy2({ ...hy2, downMbps: Math.max(0, Number(e.target.value) || 0) })
                             }
                             className="liquid-input font-mono-tech w-full rounded-[13px] px-3 py-2 text-[13px] text-white"
                           />

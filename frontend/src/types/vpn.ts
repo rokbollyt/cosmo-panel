@@ -254,7 +254,7 @@ export function buildKeyUri(key: VpnKey, hostDomain: string): string {
       params.set('obfs', 'salamander');
       params.set('obfs-password', c.obfsPassword);
     }
-    if (c.insecure) params.set('insecure', '1');
+    if (c.insecure && !c.useAutoCert) params.set('insecure', '1');
     if (c.portHopping.trim()) params.set('mport', c.portHopping.trim());
     return `hysteria2://${encodeURIComponent(c.password)}@${host}:${c.port}?${params.toString()}#${remark}`;
   }

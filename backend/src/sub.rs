@@ -65,7 +65,8 @@ pub fn build_key_uri(key: &VpnKey, host_domain: &str) -> String {
                     params.push(("obfs", "salamander".to_string()));
                     params.push(("obfs-password", c.obfs_password.clone()));
                 }
-                if c.insecure {
+                // Xray 26+ dropped allowInsecure; never emit insecure=1 when ACME cert is active.
+                if c.insecure && !c.use_auto_cert {
                     params.push(("insecure", "1".to_string()));
                 }
                 if !c.port_hopping.trim().is_empty() {
